@@ -32,7 +32,20 @@ jobs:
           }
           EOF
       - run: npx cap sync android
-      - run: cd android && chmod +x gradlew && ./gradlew assembleDebug
+      - name: Gradle mirror (Maven Central rate-limits CI runners)
+        run: |
+          mkdir -p ~/.gradle/init.d
+          cat > ~/.gradle/init.d/mirror.gradle <<'EOF'
+          allprojects {
+            buildscript { repositories { maven { url 'https://maven-central.storage-download.googleapis.com/maven2/' } } }
+            repositories { maven { url 'https://maven-central.storage-download.googleapis.com/maven2/' } }
+          }
+          EOF
+      - name: Build APK (retries on network errors)
+        run: |
+          cd android && chmod +x gradlew
+          for i in 1 2 3 4; do ./gradlew assembleDebug --no-daemon && break || { echo "retry $i"; sleep 30; }; done
+          test -f app/build/outputs/apk/debug/app-debug.apk
       - uses: actions/upload-artifact@v4
         with: { name: los-santos-lite-apk, path: android/app/build/outputs/apk/debug/app-debug.apk }
       - uses: ncipollo/release-action@v1
