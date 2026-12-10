@@ -20,7 +20,7 @@ button{font-family:inherit;color:#fff;border:0;touch-action:none;cursor:pointer}
 #chw{display:none;width:100%;height:7px;background:#0009;border-radius:4px;overflow:hidden;margin:2px 0;border:1px solid #fff3}#ch{height:100%;width:100%;transition:width .2s}
 #wpn,#spd{font-size:12px;opacity:.9}
 #fade{position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;transition:opacity .45s;z-index:20;display:flex;align-items:center;justify-content:center;font-size:22px;font-weight:800}#fade.on{opacity:1}
-#mini{position:fixed;right:calc(10px + env(safe-area-inset-right));top:calc(6px + env(safe-area-inset-top));width:100px;height:100px;border-radius:50%;border:3px solid #ffffffaa;box-shadow:0 0 0 2px #0008,0 4px 14px #0008;pointer-events:none}
+#mini{position:fixed;right:calc(10px + env(safe-area-inset-right));top:calc(6px + env(safe-area-inset-top));width:100px;height:100px;border-radius:50%;border:3px solid #ffffffaa;box-shadow:0 0 0 2px #0008,0 4px 14px #0008;pointer-events:auto}
 .pb{position:fixed;top:calc(8px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);width:50px;height:34px;border-radius:12px;background:#0b1220aa;border:1px solid #fff4;font-size:13px;backdrop-filter:blur(6px)}
 #msg{position:fixed;top:26%;left:50%;transform:translateX(-50%);padding:8px 22px;border-radius:30px;background:#000a;font-size:20px;font-weight:900;text-shadow:0 2px 6px #000;pointer-events:none;opacity:0;transition:opacity .3s;white-space:nowrap}
 #flash{position:fixed;inset:0;background:radial-gradient(transparent 40%,#f00);opacity:0;pointer-events:none}
@@ -50,6 +50,10 @@ button{font-family:inherit;color:#fff;border:0;touch-action:none;cursor:pointer}
 .ov label{display:flex;justify-content:space-between;width:270px;font-size:14px;align-items:center;padding:7px 12px;border-radius:10px;background:#ffffff10}
 .ov select,.ov input[type=range]{width:130px;accent-color:#ffb020}.ov select{background:#1c2638;color:#fff;border:1px solid #fff3;border-radius:8px;padding:4px}
 #trav{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;max-width:500px}#trav button{width:150px;height:34px;border-radius:10px;font-size:13px;font-weight:700;background:#1c2638cc;border:1px solid #fff3}
+#mapwrap{width:min(94vw,calc(86vh*1.8));aspect-ratio:1.8;border-radius:14px;overflow:hidden;border:2px solid #fff4;box-shadow:0 8px 30px #000a;transition:transform .5s;touch-action:none}#mapwrap.t3{transform:perspective(900px) rotateX(38deg) scale(1.12)}
+#bigmap{width:100%;height:100%;display:block;touch-action:none}
+#mapbtns{position:fixed;right:calc(12px + env(safe-area-inset-right));top:50%;transform:translateY(-50%);display:flex;flex-direction:column;gap:8px}
+#mapbtns button{width:44px;height:44px;border-radius:12px;background:#1c2638dd;border:1px solid #fff4;font-size:18px;color:#fff}
 #rot{position:fixed;inset:0;background:#000;z-index:30;display:none;align-items:center;justify-content:center;font-size:20px;font-weight:800;text-align:center}
 @media (orientation:portrait){#rot{display:flex}}
 </style></head><body>
@@ -66,8 +70,9 @@ button{font-family:inherit;color:#fff;border:0;touch-action:none;cursor:pointer}
 <label>Camera zoom<input id="sZoom" type="range" min=".6" max="1.8" step=".05"></label>
 <label>Control size<input id="sUi" type="range" min=".7" max="1.4" step=".05"></label>
 <label>Minimap<input id="sMini" type="checkbox" style="width:auto"></label><button id="bBack" class="mb">← BACK</button></div></div>
-<div id="how" class="ov"><div class="pn"><h1>HOW TO PLAY</h1><p>Left stick moves / drives. Drag the screen to look. JUMP hops. ENTER takes the nearest car (the driver is thrown out) or steals a weapon from a nearby armed NPC. GUN swaps weapons, FIRE attacks. Pick up weapons at the Police Station, Gun Shop and from fallen enemies. Walk up to a door and press ENTER to go inside buildings. Swim in water. Helicopter FIRE drops bombs; tank FIRE shoots the cannon. Crimes only count if someone sees them, and stars take a long time to lose — stay out of sight for 20+ seconds. Hospital = respawn.</p><button id="bBack2" class="mb">← BACK</button></div></div>
+<div id="how" class="ov"><div class="pn"><h1>HOW TO PLAY</h1><p>Left stick moves / drives. Drag the screen to look. JUMP hops. ENTER takes the nearest car (the driver is thrown out) or steals a weapon from a nearby armed NPC. GUN swaps weapons (pistol, SMG, shotgun, bat, RPG), FIRE attacks. Tap the minimap for the big map: drag, pinch to zoom, 3D tilt, tap to set a waypoint. Hide behind cars — bullets hit them. Pick up weapons at the Police Station, Gun Shop and from fallen enemies. Walk up to a door and press ENTER to go inside buildings. Swim in water. Helicopter FIRE drops bombs; tank FIRE shoots the cannon. Crimes only count if someone sees them, and stars take a long time to lose — stay out of sight for 20+ seconds. Hospital = respawn.</p><button id="bBack2" class="mb">← BACK</button></div></div>
 <div id="fade"></div>
+<div id="mapov" class="ov"><div id="mapwrap"><canvas id="bigmap" width="360" height="200"></canvas></div><div id="mapbtns"><button id="mZi">＋</button><button id="mZo">－</button><button id="m3d">3D</button><button id="mCtr">◎</button><button id="mX">✕</button></div></div>
 <div id="rot">Rotate your phone<br>to landscape ⟳</div>
 <script src="three.min.js"></script>
 <script src="game.js"></script>
