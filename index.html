@@ -54,6 +54,9 @@ button{font-family:inherit;color:#fff;border:0;touch-action:none;cursor:pointer}
 #bigmap{width:100%;height:100%;display:block;touch-action:none}
 #mapbtns{position:fixed;right:calc(12px + env(safe-area-inset-right));top:50%;transform:translateY(-50%);display:flex;flex-direction:column;gap:8px}
 #mapbtns button{width:44px;height:44px;border-radius:12px;background:#1c2638dd;border:1px solid #fff4;font-size:18px;color:#fff}
+#room{top:calc(46px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);font-size:12px;white-space:nowrap}
+#scoreboard{display:none;font-size:12px;text-align:left;min-width:230px;background:#ffffff14;border-radius:10px;padding:6px 10px;line-height:1.5}
+.ov input[type=text]{width:130px;background:#1c2638;color:#fff;border:1px solid #fff3;border-radius:8px;padding:6px;font-size:15px}
 #rot{position:fixed;inset:0;background:#000;z-index:30;display:none;align-items:center;justify-content:center;font-size:20px;font-weight:800;text-align:center}
 @media (orientation:portrait){#rot{display:flex}}
 </style></head><body>
@@ -62,18 +65,27 @@ button{font-family:inherit;color:#fff;border:0;touch-action:none;cursor:pointer}
 <div id="msg"></div><div id="flash"></div>
 <div id="joy"><div id="knob"></div></div>
 <div id="btns"><button id="bFire" class="gb"><i>🔫</i>FIRE</button><button id="bAct" class="gb"><i>🚗</i>ENTER</button><button id="bJump" class="gb"><i>⤒</i>JUMP</button><button id="bBrk" class="gb"><i>⚡</i>RUN</button><button id="bSwap" class="gb"><i>🔄</i>GUN</button></div>
-<div id="menu" class="ov on"><div class="pn"><h1>LOS SANTOS<span>LITE</span></h1><p>Original open-world crime sandbox</p><button id="bPlay" class="mb big">▶ PLAY</button><button id="bSet" class="mb">⚙ SETTINGS</button><button id="bHow" class="mb">? HOW TO PLAY</button></div></div>
-<div id="pm" class="ov"><div class="pn"><h1>PAUSED</h1><button id="bRes" class="mb big">▶ RESUME</button><div id="trav"></div><button id="bSet2" class="mb">⚙ SETTINGS</button><button id="bQuit" class="mb">✕ QUIT TO MENU</button></div></div>
+<div id="menu" class="ov on"><div class="pn"><h1>LOS SANTOS<span>LITE</span></h1><p>Original open-world crime sandbox</p><button id="bPlay" class="mb big">▶ PLAY</button><button id="bSet" class="mb">⚙ SETTINGS</button><button id="bOnline" class="mb">🌐 ONLINE</button><button id="bHow" class="mb">? HOW TO PLAY</button></div></div>
+<div id="pm" class="ov"><div class="pn"><h1>PAUSED</h1><button id="bRes" class="mb big">▶ RESUME</button><div id="trav"></div><div id="scoreboard"></div><button id="bOnline2" class="mb">🌐 ONLINE ROOM</button><button id="bLeave" class="mb" style="display:none">⛔ LEAVE ROOM</button><button id="bSet2" class="mb">⚙ SETTINGS</button><button id="bQuit" class="mb">✕ QUIT TO MENU</button></div></div>
 <div id="set" class="ov"><div class="pn"><h1>SETTINGS</h1>
 <label>Graphics<select id="sQ"><option value="0">Low</option><option value="1">Medium</option><option value="2">High (shadows)</option></select></label>
 <label>Look sensitivity<input id="sSens" type="range" min=".4" max="2" step=".1"></label>
 <label>Camera zoom<input id="sZoom" type="range" min=".6" max="1.8" step=".05"></label>
 <label>Control size<input id="sUi" type="range" min=".7" max="1.4" step=".05"></label>
 <label>Minimap<input id="sMini" type="checkbox" style="width:auto"></label><button id="bBack" class="mb">← BACK</button></div></div>
-<div id="how" class="ov"><div class="pn"><h1>HOW TO PLAY</h1><p>Left stick moves / drives. Drag the screen to look. JUMP hops. ENTER takes the nearest car (the driver is thrown out) or steals a weapon from a nearby armed NPC. GUN swaps weapons (pistol, SMG, shotgun, bat, RPG), FIRE attacks. Tap the minimap for the big map: drag, pinch to zoom, 3D tilt, tap to set a waypoint. Hide behind cars — bullets hit them. Pick up weapons at the Police Station, Gun Shop and from fallen enemies. Walk up to a door and press ENTER to go inside buildings. Swim in water. Helicopter FIRE drops bombs; tank FIRE shoots the cannon. Crimes only count if someone sees them, and stars take a long time to lose — stay out of sight for 20+ seconds. Hospital = respawn.</p><button id="bBack2" class="mb">← BACK</button></div></div>
+<div id="how" class="ov"><div class="pn"><h1>HOW TO PLAY</h1><p>Left stick moves / drives. Drag the screen to look. JUMP hops. ENTER takes the nearest car (the driver is thrown out) or steals a weapon from a nearby armed NPC. GUN swaps weapons (pistol, SMG, shotgun, bat, RPG), FIRE attacks. Tap the minimap for the big map: drag, pinch to zoom, 3D tilt, tap to set a waypoint. Hide behind cars — bullets hit them. Pick up weapons at the Police Station, Gun Shop and from fallen enemies. Walk up to a door and press ENTER to go inside buildings. Swim in water. Helicopter FIRE drops bombs; tank FIRE shoots the cannon. Crimes only count if someone sees them, and stars take a long time to lose — stay out of sight for 20+ seconds. Hospital = respawn. ONLINE: create a room and send the 4-letter code to friends, or enter their code to join (up to 8 players, shoot each other, kills are tracked).</p><button id="bBack2" class="mb">← BACK</button></div></div>
 <div id="fade"></div>
+<div id="online" class="ov"><div class="pn"><h1>ONLINE</h1>
+<label>Your name<input id="oName" type="text" maxlength="12"></label>
+<button id="bCreate" class="mb big">＋ CREATE ROOM</button>
+<label>Room code<input id="oCode" type="text" maxlength="4" autocapitalize="characters" style="width:90px;text-transform:uppercase"></label>
+<button id="bJoin" class="mb">→ JOIN ROOM</button>
+<p id="oStat" style="white-space:pre-line;font-weight:800;color:#ffd200;min-height:34px"></p>
+<button id="bStartHost" class="mb" style="display:none">▶ START PLAYING</button><button id="bBackO" class="mb">← BACK</button></div></div>
+<div id="room" class="hud"></div>
 <div id="mapov" class="ov"><div id="mapwrap"><canvas id="bigmap" width="360" height="200"></canvas></div><div id="mapbtns"><button id="mZi">＋</button><button id="mZo">－</button><button id="m3d">3D</button><button id="mCtr">◎</button><button id="mX">✕</button></div></div>
 <div id="rot">Rotate your phone<br>to landscape ⟳</div>
 <script src="three.min.js"></script>
+<script src="peerjs.min.js"></script>
 <script src="game.js"></script>
 </body></html>

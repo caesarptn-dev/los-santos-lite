@@ -15,7 +15,7 @@ jobs:
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: 17 }
       - run: npm install
-      - run: mkdir -p www && cp index.html game.js three.min.js www/
+      - run: mkdir -p www && cp index.html game.js three.min.js peerjs.min.js www/
       - run: npx cap add android
       - name: Landscape + fullscreen
         run: |
