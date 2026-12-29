@@ -45,6 +45,16 @@ const PBL=(o={})=>{const m=new THREE.MeshStandardMaterial(Object.assign({roughne
 const PBM=(o={})=>{const q=Object.assign({},o),sh=q.shininess!==undefined?q.shininess:30,rf=q.reflectivity||0;delete q.shininess;delete q.specular;delete q.reflectivity;delete q.envMap;
   q.roughness=clamp(1-Math.sqrt(sh/170),.1,.92);q.metalness=clamp(rf*.9+(sh>=90?.3:.05),0,.9);const m=new THREE.MeshStandardMaterial(q);gfxPatch(m);return m};
 function gfxDetail(m,tex,sc,st){m.userData.dtex=tex;m.userData.dsc=sc;m.userData.dstr=st;m.needsUpdate=true}
+// ---------- imported models (CC BY 4.0, credits in README / settings) ----------
+const GLBD=(typeof window!=='undefined'&&window.GLB)||null,GLBC={geo:{},tex:{},mat:{}};
+function glbGeo(k,q){let g=GLBC.geo[k];if(g)return g;const a=atob(q.b),u=new Uint8Array(a.length);for(let i=0;i<a.length;i++)u[i]=a.charCodeAt(i);const nv=q.nv;let o=0;
+  const pos=new Float32Array(u.buffer,o,nv*3);o+=nv*12;const uv=new Float32Array(u.buffer,o,nv*2);o+=nv*8;const nr=new Int8Array(u.buffer,o,nv*3);o+=(nv*3+3)&~3;const ix=new Uint16Array(u.buffer,o,q.ni);
+  g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(pos,3));g.setAttribute('uv',new THREE.BufferAttribute(uv,2));g.setAttribute('normal',new THREE.BufferAttribute(nr,3,true));g.setIndex(new THREE.BufferAttribute(ix,1));g.computeBoundingSphere();return GLBC.geo[k]=g}
+function glbTex(kind,i){const k=kind+i;let t=GLBC.tex[k];if(t)return t;t=new THREE.Texture();t.flipY=false;t.anisotropy=4;const im=new Image();im.onload=()=>{t.image=im;t.needsUpdate=true};im.src=GLBD[kind][i];return GLBC.tex[k]=t}
+const GLBV={sedan:['lexus','cubara'],suv:['terra'],sports:['liga'],police:['police'],ambu:['ambu'],bus:['bus','schoolbus','garbage'],van:['van'],pickup:['service']};
+function glbCar(t){const l=GLBD&&GLBV[t];if(!l)return null;const id=pick(l),d=GLBD.veh[id],mt=GLBC.mat['v'+id]||(GLBC.mat['v'+id]=PBL({map:glbTex('vt',d.t),roughness:.5,metalness:.25}));
+  const m=new THREE.Mesh(glbGeo('v'+id,d),mt),sc=VT[t].L/d.L;m.scale.setScalar(sc);m.userData.top=d.H*sc;return m}
+const NPCSET={civ:[0,1,2,3,4,5,6,7,8,9,11,13],cop:[17,18,19],gang:[10,12,14,16],soldier:[15]};
 const GC={},MC={},mat=c=>MC[c]||(MC[c]=PBL({color:c}));
 const box=(w,h,d,c,x=0,y=0,z=0)=>{const k=w+','+h+','+d,m=new THREE.Mesh(GC[k]||(GC[k]=new THREE.BoxGeometry(w,h,d)),mat(c));m.position.set(x,y,z);return m};
 const EMPTY=[],CHK=new Map(),cbx=new Map();
@@ -115,8 +125,8 @@ function carGeo(t,col){const k=t+col;if(CG[k])return CG[k];
   if(!big)pt.push(bx(.12,.12,.22,pb,W/2+.1,1.12,.5),bx(.12,.12,.22,pb,-W/2-.1,1.12,.5));
   for(const x of[-1,1])for(const z of[-.3,.3])pt.push([TIRE,0x111111,x*(W/2-.05),.42,z*L],[RIM,0xbbbbbb,x*(W/2-.02),.42,z*L]);
   return CG[k]=merge(pt)}
-function carMesh(t,col){const g=new THREE.Group();g.rotation.order='YXZ';{const cm=new THREE.Mesh(carGeo(t,col),CPM);cm.castShadow=cm.receiveShadow=true;g.add(cm)}
-  if(t==='police'||t==='ambu'){const y=t==='ambu'?2.5:1.75;g.rb=[box(.6,.2,.4,0xff2222,-.45,y,-.2),box(.6,.2,.4,0x2222ff,.45,y,-.2)];g.add(...g.rb)}
+function carMesh(t,col){const g=new THREE.Group();g.rotation.order='YXZ';const gm=glbCar(t);{const cm=gm||new THREE.Mesh(carGeo(t,col),CPM);cm.castShadow=cm.receiveShadow=true;g.add(cm)}
+  if(t==='police'||t==='ambu'){const y=gm?gm.userData.top-.02:t==='ambu'?2.5:1.75;g.rb=[box(.6,.2,.4,0xff2222,-.45,y,-.2),box(.6,.2,.4,0x2222ff,.45,y,-.2)];g.add(...g.rb)}
   if(t==='tank'){g.tur=new THREE.Mesh(merge([bx(1.9,.7,2.3,col,0,0,0),[CZ(.13,3.4),0x333333,0,.05,2.7],bx(.6,.3,.6,col,.4,.5,-.3),bx(.5,.25,1,0x2a2a2a,0,.1,-1.3)]),VCM);g.tur.position.set(0,1.9,-.2);g.tur.castShadow=true;g.add(g.tur)}
   if(t==='plane'){g.prop=new THREE.Mesh(merge([bx(.16,2.6,.08,0x222222,0,0,0),bx(2.6,.16,.08,0x222222,0,0,0)]),VCM);g.prop.position.set(0,1.2,4.45);g.add(g.prop)}
   if(t==='heli'){g.rot=new THREE.Mesh(merge([bx(7.5,.04,.28,0x222222,0,0,0),bx(.28,.04,7.5,0x222222,0,0,0)]),VCM);g.rot.position.y=2.78;g.add(g.rot);
@@ -163,6 +173,12 @@ function person(o){const g=new THREE.Group(),sk=o.skin,hr=o.hair||0x2b1b0e,top=o
   g.l=leg(-.095);g.r=leg(.095);g.al=arm(-.31);g.ar=arm(.31);
   const gun=new THREE.Mesh(GUNG.pistol,GM);gun.rotation.x=Math.PI/2;gun.position.set(0,-.6,.02);gun.visible=false;g.ar.add(gun);g.gun=gun;
   g.traverse(m=>{if(m.isMesh)m.castShadow=true});g.scale.setScalar(o.s||1);return g}
+const glbPerson=role=>{const set=NPCSET[role];if(!GLBD||!set)return null;const i=pick(set),d=GLBD.npc[i],mt=GLBC.mat['n'+i]||(GLBC.mat['n'+i]=PBL({map:glbTex('nt',d.t),roughness:.85,side:THREE.DoubleSide}));
+  const g=new THREE.Group(),mk=(k,par)=>{const q=d.parts[k];if(!q)return;const m=new THREE.Mesh(glbGeo('n'+i+k,q),mt);m.castShadow=true;par.add(m)};
+  mk('body',g);const leg=(a,b,x)=>{const gr=new THREE.Group();gr.position.set(x,.92,0);g.add(gr);mk(a,gr);const sh=new THREE.Group();sh.position.y=-.46;gr.add(sh);mk(b,sh);gr.sh=sh;return gr};
+  g.l=leg('lt','ls',-.1);g.r=leg('rt','rs',.1);const arm=(k,x)=>{const gr=new THREE.Group();gr.position.set(x,d.armY,0);g.add(gr);mk(k,gr);return gr};g.al=arm('la',-.23);g.ar=arm('ra',.23);
+  const gun=new THREE.Mesh(GUNG.pistol,GM);gun.rotation.x=Math.PI/2;gun.position.set(0,-.62,.02);gun.visible=false;g.ar.add(gun);g.gun=gun;g.scale.setScalar(rnd(.96,1.05));return g};
+const personNPC=(role,lk)=>glbPerson(role)||person(lk());
 const HAIRC=[0x111111,0x2b1b0e,0x5a3a1e,0xc9a45c,0x777777],HS=['short','long','bald','pony'];
 const LK={civ:()=>({top:pick(colors),pants:pick([0x223355,0x3b3b3b,0x6b5a3a,0x1a1a2a,0x4a5568]),skin:pick(SK),hair:pick(HAIRC),hs:pick(HS),s:rnd(.94,1.06),bag:Math.random()<.25?pick(colors):0,short:Math.random()<.5,face:pick([0,1,2])}),
   cop:()=>({top:0x1f3a7a,pants:0x14141f,skin:pick(SK),cap:0x101830,belt:1,badge:1,hs:'short',hair:0x2b1b0e,face:0}),
@@ -208,7 +224,7 @@ function mkCar(kind,t,x,z,h,col){const m=carMesh(t,col),v=VT[t];scene.add(m);
   if(kind==='own')m.drv.visible=false;cars.push(c);sync(c);return c}
 const rm=c=>{scene.remove(c.m);const i=cars.indexOf(c);if(i>=0)cars.splice(i,1)};
 function nextT(c){const a=c.ax?c.z:c.x;c.tgt=c.s>0?(Math.floor(a/P+1e-6)+1)*P:(Math.ceil(a/P-1e-6)-1)*P;if(c.s*(c.tgt-a)<10)c.tgt+=c.s*P}
-function mkPed(role,x,z,home,lk){const m=person(LK[lk||role]());scene.add(m);
+function mkPed(role,x,z,home,lk){const m=personNPC(lk||role,LK[lk||role]);scene.add(m);
   const e={m,role,x,z,h:rnd(0,TAU),r:.7,hp:role==='cop'?3:2,wp:null,st:'walk',t:0,turn:1,ph:rnd(0,6),home,vx:0,vz:0,vy:0,y:0,dead:0,fly:0,lod:true,ck:CK};
   if(role==='cop')e.wp='pistol';else if(role==='gang')e.wp=pick(['pistol','pistol','smg','shotgun']);else if(Math.random()<.07)e.wp=pick(['pistol','bat']);
   e.wp0=e.wp;holdW(m,e.wp);if(!CK&&!home&&(role==='civ'||role==='gang'))e.rel=1;peds.push(e);return e}
@@ -530,7 +546,7 @@ function wallTex(c){return itex('w'+c,128,128,(g,w,h)=>{g.fillStyle=css(c);g.fil
   g.fillStyle=css(shade(c,1.2));g.fillRect(0,h*.65,w,3);g.fillStyle=css(shade(c,.45));g.fillRect(0,h-8,w,8)})}
 function enterInterior(type,ret,door){clearPortals();const[w,d,fc,wc0]=INTD[type]||INTD.office,dec=type==='home'&&door&&HOUSES.get(hkey(door))&&HOUSES.get(hkey(door)).dec||{},wc=dec.w!=null&&WALLC[dec.w]!=null?WALLC[dec.w]:wc0,h=4,x=IX,z=IX,X0=x-w/2,X1=x+w/2,Z0=z-d/2,Z1=z+d/2,pt=[],bxs=[],acts=[],objs=[];
   const F_=(ww,hh,dd,c,px,pz)=>{pt.push(bx(ww,hh,dd,c,px,hh/2,pz),bx(ww+.08,.07,dd+.08,shade(c,1.3),px,hh+.035,pz),bx(Math.max(.1,ww-.06),.1,Math.max(.1,dd-.06),0x1b1b1b,px,.05,pz));bxs.push({x0:px-ww/2,x1:px+ww/2,z0:pz-dd/2,z1:pz+dd/2,h:hh})};
-  const npc=(role,px,pz,ry)=>{const m=person(LK[role]());m.position.set(px,0,pz);m.rotation.y=ry||0;scene.add(m);objs.push(m)};
+  const npc=(role,px,pz,ry)=>{const m=personNPC(role,LK[role]);m.position.set(px,0,pz);m.rotation.y=ry||0;scene.add(m);objs.push(m)};
   const act=(px,pz,label,fn)=>acts.push({x:px,z:pz,label,fn,r:2.2});
   pt.push(bx(w,.3,d,fc,x,-.15,z),bx(w,.3,d,0xe6e6e0,x,h+.15,z),bx(w+.6,h,.3,wc,x,h/2,Z0-.15),bx(w+.6,h,.3,wc,x,h/2,Z1+.15),bx(.3,h,d,wc,X0-.15,h/2,z),bx(.3,h,d,wc,X1+.15,h/2,z),
     bx(1.6,.08,.6,0xfffbe0,x-w/4,h-.04,z),bx(1.6,.08,.6,0xfffbe0,x+w/4,h-.04,z),bx(2.4,3,.1,0x3a2a1a,x,1.5,Z1-.05),bx(2.6,.15,.2,0xeeeeee,x,3.05,Z1-.05));
@@ -580,7 +596,7 @@ function enterInterior(type,ret,door){clearPortals();const[w,d,fc,wc0]=INTD[type
     else if(type==='school'){for(let k=0;k<3;k++)pt.push(bx(.5,1.8,2.4,0x6a4a2a,X1-.3,.9,z-3+k*3));pt.push(bx(8,.12,.25,0xeeeeee,x,1.08,Z0+.2))}}
   act(x,Z1-1.6,'EXIT',()=>exitInterior());
   {const cnt={mall:6,airport:5,restaurant:4,store:2,school:3,office:2,hospital:3,police:2,lab:3}[type]||0,spot=()=>{for(let k=0;k<12;k++){const px=rnd(X0+1.5,X1-1.5),pz=rnd(Z0+3.2,Z1-2.6);if(!bxs.some(b=>px>b.x0-.7&&px<b.x1+.7&&pz>b.z0-.7&&pz<b.z1+.7))return[px,pz]}return[x,z+1]};
-    const addN=ped=>{const m=person(LK.civ()),sp_=spot();m.position.set(sp_[0],0,sp_[1]);scene.add(m);objs.push(m);I.npcs.push({m,x:sp_[0],z:sp_[1],h:rnd(0,TAU),tx:sp_[0],tz:sp_[1],t:rnd(0,3),ph:rnd(0,6),ped,leave:T+rnd(15,45),go:null})};
+    const addN=ped=>{const m=personNPC('civ',LK.civ),sp_=spot();m.position.set(sp_[0],0,sp_[1]);scene.add(m);objs.push(m);I.npcs.push({m,x:sp_[0],z:sp_[1],h:rnd(0,TAU),tx:sp_[0],tz:sp_[1],t:rnd(0,3),ph:rnd(0,6),ped,leave:T+rnd(15,45),go:null})};
     const pool=(door&&door.pool)||[];for(const e of pool.slice(0,5))addN(e);for(let i=Math.min(pool.length,5);i<cnt;i++)addN(null)}
   const ring=new THREE.Mesh(new THREE.RingGeometry(.9,1.3,20),new THREE.MeshBasicMaterial({color:0x40ff80,side:2}));ring.rotation.x=-Math.PI/2;ring.position.set(x,.08,Z1-1.6);scene.add(ring);objs.push(ring);
   const m=new THREE.Mesh(merge(pt),VCM);scene.add(m);objs.push(m);cbx.set(I.key,bxs);
