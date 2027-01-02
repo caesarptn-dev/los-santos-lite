@@ -283,13 +283,50 @@ const glbPersonIdx=i=>{if(!GLBD||!GLBD.npc[i])return null;const d=GLBD.npc[i],mt
   const mesh=new THREE.SkinnedMesh(glbGeo('n'+i,d),mt);mesh.castShadow=true;g.add(mesh);g.updateMatrixWorld(true);mesh.bind(new THREE.Skeleton(B));
   g.l=tL;g.l.sh=sL;sL.ft=fL;g.r=tR;g.r.sh=sR;sR.ft=fR;g.al=uL;uL.el=eL;uL.hd=hL;g.ar=uR;uR.el=eR;uR.hd=hR;g.bn={hips,sp,ch,nk,hd};
   const gun=new THREE.Mesh(GUNG.pistol,GM);gun.rotation.x=Math.PI/2;gun.position.set(0,-.03,.03);gun.visible=false;hR.add(gun);g.gun=gun;SKM.push(g);return g};
-// secondary motion: spine twist, lean, elbows, feet, hip bob (runs on top of the primary limb swing set by the animation code)
-function flexRig(m){const b=m.bn,l=m.l,r=m.r,al=m.al,ar=m.ar,sw=l.rotation.x-r.rotation.x,a=Math.abs(sw),amp=Math.min(1,a),run=Math.min(1,Math.max(0,(a-.9)/.7));
-  b.hips.rotation.y=sw*.07;b.sp.rotation.y=-sw*.11;b.ch.rotation.y=-sw*.09;b.hd.rotation.y=sw*.12;b.sp.rotation.x=.03+.15*run+.02*amp;b.ch.rotation.x=.02+.07*run;b.nk.rotation.x=-.03-.05*run;b.hd.rotation.x=-.03-.1*run;
-  b.hips.position.y=.92+a*.022*(1+run)-Math.abs(l.sh.rotation.x+r.sh.rotation.x)*.01;
-  const rl=al.rotation.x<-.9,rr=ar.rotation.x<-.9;al.el.rotation.x=rl?-.12:-(.16+Math.max(0,-al.rotation.x)*1.15+run*.55);ar.el.rotation.x=rr?-.1:-(.16+Math.max(0,-ar.rotation.x)*1.15+run*.55);
-  al.hd.rotation.x=rl?0:-.1;ar.hd.rotation.x=rr?0:-.1;l.sh.ft.rotation.x=-l.sh.rotation.x*.35+l.rotation.x*.2;r.sh.ft.rotation.x=-r.sh.rotation.x*.35+r.rotation.x*.2}
-function flexAll(){for(let i=SKM.length-1;i>=0;i--){const m=SKM[i];if(!m.parent){SKM.splice(i,1);continue}if(m.visible)flexRig(m)}}
+// ---------- locomotion: steps are locked to distance travelled (no foot sliding), legs use two-bone IK ----------
+const L1_=.46,L2_=.37,ANK_=.09,LEGMAX_=L1_+L2_-.004;
+const _ik={phi:0,b:0};
+function ik2(fz,fy){let D=Math.hypot(fz,fy);if(D>LEGMAX_){const k=LEGMAX_/D;fz*=k;fy*=k;D=LEGMAX_}if(D<.25)D=.25;
+  const al=Math.atan2(fz,-fy),be=Math.acos(Math.max(-1,Math.min(1,(L1_*L1_+D*D-L2_*L2_)/(2*L1_*D)))),K=Math.acos(Math.max(-1,Math.min(1,(L1_*L1_+L2_*L2_-D*D)/(2*L1_*L2_))));_ik.phi=al+be;_ik.b=Math.PI-K}
+const sm_=(a,b,x)=>{const t=Math.max(0,Math.min(1,(x-a)/(b-a)));return t*t*(3-2*t)},mixn_=(a,b,t)=>a+(b-a)*t;
+function gaitReset(m){const b=m.bn;b.hips.position.set(0,.92,0);b.hips.rotation.set(0,0,0);b.sp.rotation.set(0,0,0);b.ch.rotation.set(0,0,0);b.nk.rotation.set(0,0,0);b.hd.rotation.set(0,0,0);m.l.sh.ft.rotation.x=0;m.r.sh.ft.rotation.x=0;m.userData.gOn=0}
+function gaitStep(m,dt){const b=m.bn,u=m.userData;let g=u.g;if(!g){g=u.g={x:m.position.x,z:m.position.z,v:0,c:Math.random(),t:0,air:0}}
+  const dx=m.position.x-g.x,dz=m.position.z-g.z;g.x=m.position.x;g.z=m.position.z;const yaw=m.rotation.y,dist=dx*Math.sin(yaw)+dz*Math.cos(yaw),sp=Math.hypot(dx,dz)/dt;
+  if(sp>30){return}// teleport
+  g.v+=(Math.abs(dist)/dt-g.v)*Math.min(1,dt*9);const v=g.v,hs=(m.scale.y||1),mv=sm_(.12,.9,v),r=sm_(1.9,4.6,v);
+  const S=Math.max(.5,Math.min(1.9,.66+.21*(v-1.4)))*hs,D=Math.min(1.1*S,.72*hs)*mv,ds=Math.max(.12,Math.min(.7,D/(2*S)+.0001));
+  g.c=(g.c+dist/(2*S)+1)%1;g.t+=dt;const air=sm_(.08,.4,m.position.y-fy(m.position.x,m.position.z)),ground=1-air;
+  const cl=mixn_(.07,.2,r)*mv,toe=.35,clr=(c)=>{// per leg foot offset (z fwd), lift, pitch for cycle fraction c
+    if(c<ds){const t=c/ds;return{z:D/2-D*t,y:0,pd:t>.7?toe*sm_(.7,1,t):-.05*(1-t)*mv,st:1}}
+    const uu=(c-ds)/(1-ds),e=uu*uu*(3-2*uu),lift=cl*Math.pow(Math.sin(Math.PI*Math.pow(uu,mixn_(1,.75,r))),.9);return{z:-D/2+D*e,y:lift,pd:uu>.75?-.3*sm_(.75,1,uu):.25*(1-uu)*mv,st:0}};
+  const cL=g.c,cR=(g.c+.5)%1,fl=clr(cL),fr=clr(cR),sw=Math.PI*2;u.gd=[cL,cR,ds,D,S];
+  // pelvis height from planted feet (inverted pendulum) or flight arc
+  const need=f=>ANK_+Math.sqrt(LEGMAX_*LEGMAX_*.985-f.z*f.z);let hy=mixn_(.92,.92,0);const st=[];if(fl.st)st.push(need(fl));if(fr.st)st.push(need(fr));
+  if(st.length)hy=Math.min(...st);else{const fu=Math.min(cL>ds?(cL-ds)/(1-ds):0,cR>ds?(cR-ds)/(1-ds):0),fsp=Math.max(cL>ds?(cL-ds)/(1-ds):0,cR>ds?(cR-ds)/(1-ds):0);hy=ANK_+Math.sqrt(LEGMAX_*LEGMAX_*.985-(D/2)*(D/2))+.05*r*Math.sin(Math.PI*Math.min(1,Math.max(fu,1-fsp)))}
+  hy=mixn_(.92-.001+ (.0),hy,mv);hy+=Math.sin(g.t*1.6)*.002*(1-mv);
+  // idle breathing / weight shift
+  const br=Math.sin(g.t*1.7)*.008*(1-mv);
+  b.hips.position.set(Math.sin(sw*(cL))*.014*mv+Math.sin(g.t*.6)*.006*(1-mv),hy-(air*.04),0);
+  const yawA=mixn_(.13,.2,r)*mv;b.hips.rotation.y=Math.cos(sw*cL)*yawA;b.hips.rotation.z=Math.sin(sw*cL)*.04*mv*(1-r*.3);
+  b.sp.rotation.y=-Math.cos(sw*cL)*yawA*1.3;b.ch.rotation.y=-Math.cos(sw*cL)*yawA*.6;b.sp.rotation.x=.02+br+mixn_(.03,.17,r)*mv;b.ch.rotation.x=.01+mixn_(.02,.06,r)*mv;
+  b.sp.rotation.z=-b.hips.rotation.z*.8;b.nk.rotation.x=-.03-.04*r*mv;b.hd.rotation.y=(Math.cos(sw*cL)*yawA*.7);b.hd.rotation.x=-.03-mixn_(.02,.1,r)*mv-br*.5;
+  // legs via IK
+  const leg=(bone,f,foot)=>{const fy=(ANK_+f.y*ground+air*.16)-b.hips.position.y,fz=f.z*ground+air*.05;ik2(fz,fy);bone.rotation.x=-_ik.phi;bone.sh.rotation.x=_ik.b;foot.rotation.x=f.pd*ground+_ik.phi-_ik.b;bone.rotation.z=0};
+  leg(m.l,fl,m.l.sh.ft);leg(m.r,fr,m.r.sh.ft);
+  // arms (unless a weapon pose is driving them)
+  if(m.gun&&m.gun.visible&&u.low&&!W[cur].me){// weapon lowered while moving: relaxed low-ready
+    const rs=Math.cos(sw*cL)*.05*mv;m.ar.rotation.x=-.5+rs;m.ar.rotation.z=-.08;m.ar.el.rotation.x=-1.05;m.ar.hd.rotation.x=.25;const lw=-Math.cos(sw*cR)*mixn_(.38,.9,r)*mv;m.al.rotation.x=lw+.02;m.al.rotation.z=.07;m.al.el.rotation.x=-(.2+Math.max(0,-lw)*.8+r*.4*mv);m.al.hd.rotation.x=-.1;m.gun.rotation.x=Math.PI/2+(-1.55-(m.ar.rotation.x+m.ar.el.rotation.x+m.ar.hd.rotation.x))}
+  else if(m.gun&&m.gun.visible){m.gun.rotation.x=Math.PI/2}
+  else if(!(m.gun&&m.gun.visible)){const aa=mixn_(.38,.95,r)*mv,el=mixn_(.2,.3,mv),swL=-Math.cos(sw*cR)*aa,swR=-Math.cos(sw*cL)*aa;
+    m.al.rotation.x=swL+.02;m.ar.rotation.x=swR+.02;m.al.rotation.z=.07;m.ar.rotation.z=-.07;
+    const eb=(x)=>-(el+Math.max(0,-x)*mixn_(.6,1.1,r)+r*.5*mv);m.al.el.rotation.x=eb(swL);m.ar.el.rotation.x=eb(swR);m.al.hd.rotation.x=-.1;m.ar.hd.rotation.x=-.1}
+  u.gOn=1}
+let GAIT_T=0;
+function gaitAll(){const dt=Math.max(.001,Math.min(.1,T-GAIT_T));GAIT_T=T;
+  for(let i=SKM.length-1;i>=0;i--){const m=SKM[i];if(!m.parent){SKM.splice(i,1);continue}
+    const skip=!m.visible||Math.abs(m.rotation.x)>.3||(m===pm&&(drv||PASS||state==='wardrobe'&&false))||m.userData.noGait;
+    if(skip){if(m.userData.gOn)gaitReset(m);m.userData.g=null;continue}gaitStep(m,dt)}}
+function flexAll(){gaitAll()}
 const glbPerson=role=>{const set=NPCSET[role];if(!GLBD||!set)return null;const g=glbPersonIdx(pick(set));if(g)g.scale.setScalar(rnd(.96,1.05));return g};
 const NPCN=['Cap & jeans','Grey hoodie','Green vest','Black jacket','Tan blazer','Jacket (F)','Blue tee (F)','Pink top (F)','Light suit','Big white tee','Tank top','Navy tee','Grey vest','Blonde (F)','Black beanie','Camo vest','Ripped vest','Officer A','Officer B','Officer C'];
 const playerModel=L=>(L.npc>=0&&GLBD&&glbPersonIdx(L.npc|0))||person(lookOpts(L));
@@ -1183,7 +1220,7 @@ function update(dt){T+=dt;crimeCD-=dt;if(LAUNCH)launchStep(dt);dmgF=Math.max(0,d
   else{pm.rotation.x+=(0-pm.rotation.x)*Math.min(1,8*dt);pm.position.set(p.x,pgy+p.y,p.z);pm.rotation.y=p.h;p.amp+=(((p.mv&&!drv)?1:0)-p.amp)*Math.min(1,12*dt);const sw=Math.sin(p.ph)*.7*p.amp;
     pm.gun.visible=cur!=='fist'&&!drv;if(pm.gl!==cur){pm.gl=cur;pm.gun.geometry=GUNG[cur]||GUNG.pistol}
     if(p.y>0){pm.l.rotation.x=-.7;pm.r.rotation.x=.2;pm.l.sh.rotation.x=1;pm.r.sh.rotation.x=.3}else{pm.l.rotation.x=sw;pm.r.rotation.x=-sw;pm.l.sh.rotation.x=Math.max(0,-sw)*1.4;pm.r.sh.rotation.x=Math.max(0,sw)*1.4}
-    if(p.atk>0)p.atk-=dt;pose(pm,cur==='fist'?null:cur,sw,p.atk>0?1-p.atk/.28:-1,p.hand)}
+    if(p.atk>0)p.atk-=dt;pose(pm,cur==='fist'?null:cur,sw,p.atk>0?1-p.atk/.28:-1,p.hand);if(F.fire||K.KeyF)pm.userData.fireT=T;pm.userData.low=!(p.atk>0||T-(pm.userData.fireT||-9)<.9)}
   shootT-=dt;if(fire&&shootT<=0){shootT=drv&&drv.t==='tank'?1.2:drv&&drv.t==='heli'?.5:W[cur].rt;vmKick=1;attack()}
   if(trT>0){trT-=dt;if(trT<=0)tr.visible=false}
   if(INT)intNpcStep(dt);
@@ -1266,11 +1303,11 @@ function mini(){MS=drv&&drv.t!=='bike'?.28:.4;const g=mg;g.clearRect(0,0,100,100
   g.fillStyle='#fff';g.beginPath();g.moveTo(50,43);g.lineTo(55,55);g.lineTo(45,55);g.fill();g.restore()}
 
 // ---------- performance governor (dynamic resolution) ----------
-const PRB=[.6,.85,1.1,1.25],GOV={s:1,t:0,lo:0,hi:0,f:60};
+const PRQ=[.8,1.3,1.7,2.1],prBase=()=>Math.min(window.devicePixelRatio||1,PRQ[S.q]),GOV={s:1,t:0,lo:0,hi:0,f:60};
 function govern(raw){if(state!=='play'){GOV.lo=GOV.hi=0;return}GOV.f+=(1/Math.max(.001,raw)-GOV.f)*.08;
   if(GOV.f<27){GOV.lo+=raw;GOV.hi=0}else if(GOV.f>52){GOV.hi+=raw;GOV.lo=0}else{GOV.lo=GOV.hi=0}
-  if(GOV.lo>1.6&&GOV.s>.55){GOV.s=Math.max(.55,GOV.s-.15);GOV.lo=0;R.setPixelRatio(PRB[S.q]*GOV.s);resize()}
-  else if(GOV.hi>6&&GOV.s<1){GOV.s=Math.min(1,GOV.s+.15);GOV.hi=0;R.setPixelRatio(PRB[S.q]*GOV.s);resize()}}
+  if(GOV.lo>2.4&&GOV.s>.72){GOV.s=Math.max(.72,GOV.s-.14);GOV.lo=0;R.setPixelRatio(prBase()*GOV.s);resize()}
+  else if(GOV.hi>4&&GOV.s<1){GOV.s=Math.min(1,GOV.s+.14);GOV.hi=0;R.setPixelRatio(prBase()*GOV.s);resize()}}
 // ---------- graphics module: tiers, reflections (PMREM), normal maps, volumetric clouds, shadows, post FX ----------
 const QD=[{sh:0,shk:3,sx:50,soft:0,env:0,det:0,cl:0,post:0},{sh:1024,shk:3,sx:50,soft:0,env:1,det:1,cl:5,post:0},{sh:2048,shk:2,sx:60,soft:1,env:1,det:1,cl:8,post:1},{sh:2048,shk:1,sx:75,soft:1,env:1,det:1,cl:12,post:2}];
 function vnoise(x,y,f,sd){const fx=x*f,fy=y*f,ix=Math.floor(fx),iy=Math.floor(fy),tx=fx-ix,ty=fy-iy,sx=tx*tx*(3-2*tx),sy=ty*ty*(3-2*ty);
@@ -1404,7 +1441,7 @@ function renderFrame(){const Q=QD[S.q];flexAll();GU.night.value=INT?0:ENV.night;
     R.setRenderTarget(P_.rt);R.clear();R.render(scene,cam);R.setRenderTarget(null);R.render(P_.ps,P_.pc)}
   else R.render(scene,cam)}
 // ---------- settings / menus ----------
-function applyS(){S.q=clamp(+S.q||0,0,3);GOV.s=1;GOV.t=0;R.setPixelRatio(PRB[S.q]);resize();FAR=[100,150,220,260][S.q];FOGB=FAR*2;scene.fog.far=FAR*2;scene.fog.near=FAR*.5;cam.far=Math.max(FOGB+140,560);cam.updateProjectionMatrix();sun.castShadow=S.q>=1;
+function applyS(){S.q=clamp(+S.q||0,0,3);GOV.s=1;GOV.t=0;R.setPixelRatio(prBase());resize();FAR=[100,150,220,260][S.q];FOGB=FAR*2;scene.fog.far=FAR*2;scene.fog.near=FAR*.5;cam.far=Math.max(FOGB+140,560);cam.updateProjectionMatrix();sun.castShadow=S.q>=1;
   if(!S.fp){VM.visible=false;vmFlash.visible=false;cockpitSet(null)}gfxApply();
   RAD=S.q>=2?2:1;lastCI=NaN;NP=[12,22,34,40][S.q];NT=[8,12,16,18][S.q];for(const e of peds)if(e.role==='civ'&&!e.temp&&e.ci!==undefined){e.off=e.ci>=NP;if(e.off)e.m.visible=false}
   document.documentElement.style.setProperty('--ui',S.ui);$('mini').style.display=S.mini?'block':'none';
